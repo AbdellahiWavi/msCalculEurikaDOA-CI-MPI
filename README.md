@@ -59,13 +59,16 @@ Par exemple : Calculatrice-Service-0.0.1-SNAPSHOT.jar
     
 # TEST
    ## Lancer sans utilisation de conteneur
+
+   java -jar target/Eureka-Service-0.0.1-SNAPSHOT.jar
+   
       Eureka-Service
         http://localhost:8761
-                http://localhost:8084/api/calcul/somme?a=10&b=20
+                http://localhost:8081/api/calcul/somme?a=10&b=20
                 
       Calculatrice-Service  
-        Rappel : en local activer mysql et si le tableau /calculdb1 existe effacer le a chaque test
-        http://localhost:8084/api/calcul/somme?a=10&b=20
+        Rappel : en local activer MySQL et créer la base calcul_db
+        http://localhost:8081/api/calcul/somme?a=10&b=20
         
     CalculStatistique-Service
         http://localhost:8083/api/stats/moyenne?a=10&b=20
@@ -80,110 +83,72 @@ Le fichier JAR généré précédemment sera utilisé pour conteneuriser et dép
 Créer un Dockerfile pour chaque microservice au même niveau que le pom.xml
 
 
-   ## Lancer avec utilisation de conteneur
-    Remarque :il faut activer docker   
-   
-   Il faut buileder les images, il faut utiliser Dockerfile
+## Lancer avec Docker Compose
 
-#### Exemple Dockerfile
-    FROM eclipse-temurin:17-jdk
-    WORKDIR /app
-    COPY target/*.jar app.jar
-    EXPOSE 8080
-    ENTRYPOINT ["java","-jar","app.jar"]
+Depuis la racine du dépôt, avec Docker Desktop démarré :
 
-#### Construction de l'image Docker
-       docker build -t calculatrice-service .
-       
-#### Vérification de l'image
-    docker images
+```shell
+docker compose up --build -d
+docker compose ps
+```
 
-### Mode Bridge
-   
-        docker network ls
-        docker network create micro-net
-        docker run -d --network micro-net --name eureka-server -p 8761:8761 eureka-service
-    
-   ####  Eureka-Service
-        http://localhost:8761
-   #### Calculatrice-Service   
-      
-    docker run -d --network micro-net --name mysql -p 3306:3306 -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=calculdb1 mysql:8.0
-    
-    docker run -d --network micro-net --name calculatrice-service -p 8084:8084 -e EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka/ -e SPRING_DATASOURCE_URL=jdbc:mysql://mysql:3306/calculdb1?createDatabaseIfNotExist=true -e SPRING_DATASOURCE_USERNAME=root -e SPRING_DATASOURCE_PASSWORD=root calculatrice-service
-      
-        http://localhost:8084/api/calcul/somme?a=10&b=20
-        
-   #### CalculStatistique-Service
-    docker run -d --network micro-net --name calculstatistique-service -p 8083:8083 -e EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka/ calculstatistique-service
-    
-        http://localhost:8083/api/stats/moyenne?a=10&b=20
-  ####  Gateway-Service
+Compose construit les quatre microservices et démarre MySQL. Les services attendent
+que leurs dépendances soient prêtes. Les images sont construites à partir des sources ;
+aucun JAR préalable n'est nécessaire.
 
-        docker run -d --network micro-net --name gateway-service -p 8181:8181 -e EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka/ gateway-service
-        
-        http://localhost:8181/calculatrice-service/api/calcul/somme?a=10&b=20
+- Eureka : http://localhost:8761
+- Calculatrice : http://localhost:8081/api/calcul/somme?a=10&b=20
+- Statistiques : http://localhost:8083/api/stats/moyenne?a=10&b=20
+- Via la passerelle : http://localhost:8181/calculatrice-service/api/calcul/somme?a=10&b=20
+- Statistiques via la passerelle : http://localhost:8181/calcul-statistique-service/api/stats/moyenne?a=10&b=20
 
-        
-        docker inspect gateway-service | findstr EUREKA  
-        
-        docker exec -it gateway-service printenv
-        
-        ajouter dans dockerfile de gateway
- ####
-    eureka:
-      client:
-        service-url:
-          defaultZone: http://localhost:8761/eureka/
-        
-        docker rm -f gateway-service
-        docker ps -a
-        docker rmi -f gateway-service
-        docker image ls
-       
-       cd ga*
-       mvn clean package -DskipTests
-       dir target
-       docker build -t gateway-service .
-       docker image ls
-    
+Pour consulter les logs ou arrêter les services :
 
-        docker run -d --network micro-net --name gateway-service -p 8181:8181 -e EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka/ gateway-service
+```shell
+docker compose logs -f
+docker compose down
+```
 
-        docker logs -f gateway-service
-
-        http://localhost:8181/calculatrice-service/api/calcul/somme?a=10&b=20
-        http://localhost:8181/calculstatistique-service/api/stats/moyenne?a=10&b=20
-
-        http://localhost:8181/actuator/gateway/routes
-
-#### Arrêter les conteneurs lancés manuellement
-    docker rm -f gateway-service calculstatistique-service calculatrice-service mysql eureka-server
-    
-
-
-# DEPLOY
-Le fichier docker-compose.yml est unique et placé à la racine.
-
-## Exemple docker-compose.yml
-    docker compose up -d
-    
-les conteneurs seront réellement lancés.
-
-## d'autres cmd
-    docker restart calculatrice-service
-    docker exec -it gateway-service printenv
-    docker compose logs gateway-service
-    docker logs gateway-service
-    docker compose build --no-cache gateway-service
-    docker compose stop  
-    docker compose down  
+Les données MySQL sont conservées dans le volume `mysql-data` après `docker compose down`.
+Pour les supprimer également, utiliser `docker compose down -v`.
 
 
 
 # PIPLINE CI
 
-# GitHub Actions permet d'automatiser les étapes precedantes : Build, Test, Release, Déploiement
+# GitHub Actions permet d'automatiser les étapes précédentes : Build, Test, Release, Déploiement
+compile les 4 projets ;
+construit les images Docker ;
+lance les conteneurs ;
+affiche les logs d'Eureka ;
+arrête les conteneurs.
+
+Depuis la racine du projet :
+
+
+mkdir .github\workflows
+Puis créez le fichier :
+ .github\workflows\ci.yml
+
+ git remote -v
+Sinon
+git remote set-url origin https://github.com/Zayanifss/msCalculEurikaDOA.git
+
+Récupérer le token profil / SettingsDeveloper Settings / token classic / generete / New personal access token (classic /repo
+git branch
+
+git pull origin main --allow-unrelated-histories
+
+git status
+
+
+git add .
+git commit -m "Ajout GitHub Actions CI"
+git push
+
+Ouvrez le dépôt msCalculEurikaDOA-CI
+Cliquez sur Actions
+
 ## Remarque
 À partir du pipeline DevOps
 
@@ -196,11 +161,13 @@ les rapports de tests
 
 et publier ces informations sous forme d'artefacts ou de pages web.
 
-
 mvn test
 → docker build
 → docker push
 → docker compose up
+
+
+
 
 # OPERATE
 Une fois l'application déployée, il faut l'exploiter :
@@ -215,3 +182,5 @@ consultation des logs
     docker compose restart
 
 # MONITOR
+
+# CD = Continuous Delivery / Continuous Deployment

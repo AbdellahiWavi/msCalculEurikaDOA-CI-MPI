@@ -6,9 +6,6 @@ eureka:
     register-with-eureka: false
     fetch-registry: false
 
-  instance:
-    hostname: localhost
-
 spring:
   application:
     name: eureka-server

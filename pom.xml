@@ -7,6 +7,14 @@
     <groupId>master.fss</groupId>
     <artifactId>msCalculEurikaDAO</artifactId>
     <version>1.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+
+    <modules>
+        <module>Caculatrice-Service</module>
+        <module>CalculStatistique-Service</module>
+        <module>Eureka-Service</module>
+        <module>Gateway-Service</module>
+    </modules>
 
     <properties>
         <maven.compiler.source>17</maven.compiler.source>

@@ -1,13 +1,7 @@
 package master.fss.Caculatrice_Service.model;
 
 import jakarta.persistence.*;
-import jakarta.xml.bind.annotation.XmlElement;
-import jakarta.xml.bind.annotation.XmlRootElement;
 import lombok.Data;
-
-import java.io.Serializable;
-
-@XmlRootElement
 
 @Entity
 @Table(name = "resultat")
@@ -15,7 +9,7 @@ import java.io.Serializable;
 public class Resultat {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-
+    private Long id;
 
     private double operande1;
     private double operande2;
